@@ -1,0 +1,99 @@
+name: Build Android APK
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    name: Build Debug APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Install dependencies and build web bundle
+        run: |
+          npm install
+          npm run build
+
+      - name: Add Capacitor Android platform
+        run: |
+          rm -rf android
+          npx cap add android
+
+      - name: Configure Gradle for Kotlin & BluetoothHidDevice (minSdk 28)
+        run: |
+          node -e '
+            const fs = require("fs");
+
+            // Ensure minSdkVersion >= 28 for BluetoothHidDevice API
+            let vars = fs.readFileSync("android/variables.gradle", "utf8");
+            vars = vars.replace(/minSdkVersion\s*=\s*\d+/, "minSdkVersion = 28");
+            fs.writeFileSync("android/variables.gradle", vars);
+
+            // Add Kotlin Gradle plugin classpath to android/build.gradle
+            let rootGradle = fs.readFileSync("android/build.gradle", "utf8");
+            if (!rootGradle.includes("kotlin-gradle-plugin")) {
+              rootGradle = rootGradle.replace(
+                /dependencies\s*\{/,
+                "dependencies {\n        classpath \"org.jetbrains.kotlin:kotlin-gradle-plugin:1.9.24\""
+              );
+              fs.writeFileSync("android/build.gradle", rootGradle);
+            }
+
+            // Apply kotlin-android plugin & stdlib in android/app/build.gradle
+            let appGradle = fs.readFileSync("android/app/build.gradle", "utf8");
+            if (!appGradle.includes("kotlin-android")) {
+              appGradle = appGradle.replace(
+                "apply plugin: \x27com.android.application\x27",
+                "apply plugin: \x27com.android.application\x27\napply plugin: \x27kotlin-android\x27"
+              );
+            }
+            if (!appGradle.includes("kotlin-stdlib")) {
+              appGradle = appGradle.replace(
+                /dependencies\s*\{/,
+                "dependencies {\n    implementation \"org.jetbrains.kotlin:kotlin-stdlib:1.9.24\""
+              );
+            }
+            fs.writeFileSync("android/app/build.gradle", appGradle);
+          '
+
+      - name: Apply native-patch Bluetooth HID plugin & Manifest
+        run: |
+          mkdir -p android/app/src/main/java/com/bhaskar/aeropad
+          cp native-patch/BluetoothHidGamepadPlugin.kt android/app/src/main/java/com/bhaskar/aeropad/BluetoothHidGamepadPlugin.kt
+          cp native-patch/MainActivity.java android/app/src/main/java/com/bhaskar/aeropad/MainActivity.java
+          cp native-patch/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
+
+      - name: Sync Capacitor assets
+        run: npx cap sync android
+
+      - name: Build Android Debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: aeropad-hid-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
