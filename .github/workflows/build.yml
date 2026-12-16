@@ -26,6 +26,8 @@ jobs:
         with:
           distribution: "temurin"
           java-version: "17"
+          cache: "gradle"
+          cache-dependency-path: "package.json"
 
       - name: Install dependencies and build web bundle
         run: |
@@ -47,14 +49,39 @@ jobs:
             vars = vars.replace(/minSdkVersion\s*=\s*\d+/, "minSdkVersion = 28");
             fs.writeFileSync("android/variables.gradle", vars);
 
-            // Add Kotlin Gradle plugin classpath to android/build.gradle
+            // Inject Google Maven Central mirror before mavenCentral() in android/build.gradle
             let rootGradle = fs.readFileSync("android/build.gradle", "utf8");
+            const mirrorUrl = "https://maven-central.storage-download.googleapis.com/maven2/";
+            const mirrorRepo = `maven { url "${mirrorUrl}" }`;
+            if (!rootGradle.includes(mirrorUrl)) {
+              rootGradle = rootGradle.replace(
+                /mavenCentral\(\)/g,
+                `${mirrorRepo}\n        mavenCentral()`
+              );
+            }
+
+            // Add Kotlin Gradle plugin classpath to android/build.gradle
             if (!rootGradle.includes("kotlin-gradle-plugin")) {
               rootGradle = rootGradle.replace(
                 /dependencies\s*\{/,
                 "dependencies {\n        classpath \"org.jetbrains.kotlin:kotlin-gradle-plugin:1.9.24\""
               );
-              fs.writeFileSync("android/build.gradle", rootGradle);
+            }
+            fs.writeFileSync("android/build.gradle", rootGradle);
+
+            // Inject mirror into android/settings.gradle if dependencyResolutionManagement is present
+            if (fs.existsSync("android/settings.gradle")) {
+              let settingsGradle = fs.readFileSync("android/settings.gradle", "utf8");
+              if (
+                settingsGradle.includes("dependencyResolutionManagement") &&
+                !settingsGradle.includes(mirrorUrl)
+              ) {
+                settingsGradle = settingsGradle.replace(
+                  /mavenCentral\(\)/g,
+                  `${mirrorRepo}\n        mavenCentral()`
+                );
+                fs.writeFileSync("android/settings.gradle", settingsGradle);
+              }
             }
 
             // Apply kotlin-android plugin & stdlib in android/app/build.gradle
@@ -88,7 +115,7 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew assembleDebug --max-workers=2 --no-daemon
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
