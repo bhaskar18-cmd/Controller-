@@ -49,7 +49,6 @@ export function AnalogStick({
     }
   }, []);
 
-  // Mirror keyboard-driven analog inputs when no touch pointer is active
   useEffect(() => {
     if (activePointerIdRef.current !== null) return;
     const base = baseRef.current;
@@ -61,7 +60,6 @@ export function AnalogStick({
     setKnobTransform(px, py, intensity);
   }, [externalX, externalY, setKnobTransform]);
 
-  // Snap back to neutral if unmounted mid-drag
   useEffect(() => {
     return () => {
       if (activePointerIdRef.current !== null) {
@@ -95,7 +93,6 @@ export function AnalogStick({
         return;
       }
 
-      // Smoothly rescale post-deadzone range so precision starts right outside 8
       const scaledMag = ((normalizedMag - DEADZONE) / (MAX_AXIS - DEADZONE)) * MAX_AXIS;
       const outX = Math.max(-MAX_AXIS, Math.min(MAX_AXIS, Math.round(nx * scaledMag)));
       const outY = Math.max(-MAX_AXIS, Math.min(MAX_AXIS, Math.round(ny * scaledMag)));
@@ -192,17 +189,12 @@ export function AnalogStick({
       onContextMenu={(e) => e.preventDefault()}
       className={`touch-pad stick-well size-stick relative flex items-center justify-center rounded-full cursor-grab active:cursor-grabbing ${wellActiveClass} ${className}`}
     >
-      {/* Inner recessed gate track ring */}
       <div
         className="pointer-events-none absolute inset-[12%] rounded-full border border-white/[0.06]"
         aria-hidden="true"
       />
 
-      {/* 8-way perimeter gate micro-notches */}
-      <div
-        className="pointer-events-none absolute inset-0"
-        aria-hidden="true"
-      >
+      <div className="pointer-events-none absolute inset-0" aria-hidden="true">
         <span className={`absolute top-[5%] left-1/2 -translate-x-1/2 h-1.5 w-0.5 rounded-full transition-colors ${tickColorClass}`} />
         <span className={`absolute bottom-[5%] left-1/2 -translate-x-1/2 h-1.5 w-0.5 rounded-full transition-colors ${tickColorClass}`} />
         <span className={`absolute left-[5%] top-1/2 -translate-y-1/2 w-1.5 h-0.5 rounded-full transition-colors ${tickColorClass}`} />
@@ -213,7 +205,6 @@ export function AnalogStick({
         <span className="absolute bottom-[18%] right-[18%] h-1 w-1 rounded-full bg-slate-400/20" />
       </div>
 
-      {/* Directional rim deflection arc driven directly via ref */}
       <div
         ref={indicatorRef}
         aria-hidden="true"
@@ -226,7 +217,6 @@ export function AnalogStick({
         />
       </div>
 
-      {/* Draggable concave thumbstick cap */}
       <div
         ref={knobRef}
         className={`pointer-events-none stick-cap relative flex h-[48%] w-[48%] items-center justify-center rounded-full ${

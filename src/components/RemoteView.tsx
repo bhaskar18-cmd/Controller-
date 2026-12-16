@@ -29,9 +29,9 @@ function computeCardinalHat(dx: number, dy: number, innerRadius: number): number
   const dist = Math.hypot(dx, dy);
   if (dist < innerRadius) return HAT_NEUTRAL;
   if (Math.abs(dy) >= Math.abs(dx)) {
-    return dy < 0 ? 0 : 4; // UP : DOWN
+    return dy < 0 ? 0 : 4;
   }
-  return dx > 0 ? 2 : 6; // RIGHT : LEFT
+  return dx > 0 ? 2 : 6;
 }
 
 export function RemoteView({
@@ -132,7 +132,6 @@ export function RemoteView({
       onContextMenu={(e) => e.preventDefault()}
     >
       <div className="deck-wing grid h-full max-h-[540px] w-full grid-cols-[1fr_auto_1fr] items-center gap-3 sm:gap-6 lg:gap-10 rounded-3xl px-4 py-4 sm:px-8 sm:py-6 lg:px-12">
-        {/* Left Column: Navigation Controls (BACK, HOME, MENU) */}
         <section
           aria-label="Navigation Controls"
           className="flex h-full max-h-[340px] flex-col justify-center gap-2.5 sm:gap-4"
@@ -204,7 +203,6 @@ export function RemoteView({
           </TactileButton>
         </section>
 
-        {/* Center: Large Circular D-Pad + OK / ENTER */}
         <section
           aria-label="Remote Directional Pad"
           className="flex items-center justify-center"
@@ -220,13 +218,11 @@ export function RemoteView({
             onContextMenu={(e) => e.preventDefault()}
             className="touch-pad cluster-well size-remote-ring relative flex items-center justify-center rounded-full cursor-pointer border border-white/[0.1]"
           >
-            {/* Outer elevated clickable directional ring surface */}
             <div
               aria-hidden="true"
               className="pointer-events-none absolute inset-[5%] rounded-full bg-gradient-to-b from-[#1a2438] to-[#101726] border border-white/[0.08] shadow-[inset_0_2px_4px_rgba(248,250,252,0.08),0_10px_28px_rgba(0,0,0,0.6)]"
             />
 
-            {/* Cardinal active directional glow segments */}
             <div
               aria-hidden="true"
               className={`pointer-events-none absolute top-[8%] left-1/2 -translate-x-1/2 flex h-[22%] w-[44%] flex-col items-center justify-center rounded-t-full transition-all ${
@@ -283,13 +279,11 @@ export function RemoteView({
               </span>
             </div>
 
-            {/* Subtle diagonal hairline dividers inside the ring */}
             <div
               aria-hidden="true"
               className="pointer-events-none absolute inset-[14%] rounded-full border border-white/[0.04]"
             />
 
-            {/* Center OK / ENTER button (mapped to A) */}
             <TactileButton
               ariaLabel="OK / Enter"
               testId="remote-ok"
@@ -316,7 +310,6 @@ export function RemoteView({
           </div>
         </section>
 
-        {/* Right Column: Playback & Volume Controls (PLAY/PAUSE, VOL +, VOL -) */}
         <section
           aria-label="Media and Volume Controls"
           className="flex h-full max-h-[340px] flex-col justify-center gap-2.5 sm:gap-4"
@@ -345,7 +338,6 @@ export function RemoteView({
             <span className="hidden sm:inline font-mono text-xs text-slate-400">X</span>
           </TactileButton>
 
-          {/* Sculpted Volume Rocker Pair */}
           <div className="flex flex-[1.9] max-h-[190px] flex-col gap-2 sm:gap-2.5">
             <TactileButton
               ariaLabel="Volume Up"

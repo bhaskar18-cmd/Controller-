@@ -12,11 +12,6 @@ interface TactileButtonProps {
   testId?: string;
 }
 
-/**
- * Multi-touch button primitive using PointerEvent + setPointerCapture.
- * Tracks individual pointerIds so multiple fingers can hold simultaneous buttons
- * without cancelling each other, and reliably releases on lostpointercapture.
- */
 export function TactileButton({
   ariaLabel,
   pressed,
@@ -53,7 +48,7 @@ export function TactileButton({
       try {
         e.currentTarget.setPointerCapture(e.pointerId);
       } catch {
-        // Ignore if pointer capture is unavailable (e.g. synthetic events)
+        // Ignore if pointer capture is unavailable
       }
 
       const wasEmpty = activePointersRef.current.size === 0 && !keyboardHeldRef.current;

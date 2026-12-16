@@ -16,15 +16,10 @@ function computeHatFromOffset(dx: number, dy: number, radius: number): number {
   if (dist < radius * DEADZONE_RATIO) {
     return HAT_NEUTRAL;
   }
-  // Map angle clockwise starting with 0 deg = Up (-90 deg in atan2)
   const deg = ((Math.atan2(dy, dx) * 180) / Math.PI + 450) % 360;
   return Math.floor((deg + 22.5) / 45) % 8;
 }
 
-/**
- * Tactile continuous 8-way cross D-Pad supporting both single taps and smooth
- * thumb rolling across diagonals. Emits standard HID Hat values 0..7, 8 neutral.
- */
 export function DPad({ activeHat, onChange, onHaptic, className = '' }: DPadProps) {
   const padRef = useRef<HTMLDivElement | null>(null);
   const activePointerIdRef = useRef<number | null>(null);
@@ -119,7 +114,6 @@ export function DPad({ activeHat, onChange, onHaptic, className = '' }: DPadProp
       onContextMenu={(e) => e.preventDefault()}
       className={`touch-pad cluster-well size-dpad relative flex items-center justify-center rounded-full cursor-pointer ${className}`}
     >
-      {/* Subtle 4 diagonal indicator pips */}
       <span
         aria-hidden="true"
         className={`pointer-events-none absolute top-[19%] right-[19%] h-2 w-2 rounded-full transition-all ${
@@ -153,9 +147,7 @@ export function DPad({ activeHat, onChange, onHaptic, className = '' }: DPadProp
         }`}
       />
 
-      {/* Cross arms container */}
       <div className="pointer-events-none relative h-[82%] w-[82%]">
-        {/* UP arm */}
         <div
           className={`dpad-arm absolute top-0 left-1/2 -translate-x-1/2 flex h-[39%] w-[34%] items-start justify-center rounded-t-xl pt-1.5 sm:pt-2 ${
             up ? 'dpad-arm-active text-[#00f0ff]' : 'text-slate-300/75'
@@ -164,7 +156,6 @@ export function DPad({ activeHat, onChange, onHaptic, className = '' }: DPadProp
           <ChevronUp className="h-[55%] w-[55%] stroke-[2.6]" />
         </div>
 
-        {/* DOWN arm */}
         <div
           className={`dpad-arm absolute bottom-0 left-1/2 -translate-x-1/2 flex h-[39%] w-[34%] items-end justify-center rounded-b-xl pb-1.5 sm:pb-2 ${
             down ? 'dpad-arm-active text-[#00f0ff]' : 'text-slate-300/75'
@@ -173,7 +164,6 @@ export function DPad({ activeHat, onChange, onHaptic, className = '' }: DPadProp
           <ChevronDown className="h-[55%] w-[55%] stroke-[2.6]" />
         </div>
 
-        {/* LEFT arm */}
         <div
           className={`dpad-arm absolute left-0 top-1/2 -translate-y-1/2 flex h-[34%] w-[39%] items-center justify-start rounded-l-xl pl-1.5 sm:pl-2 ${
             left ? 'dpad-arm-active text-[#00f0ff]' : 'text-slate-300/75'
@@ -182,7 +172,6 @@ export function DPad({ activeHat, onChange, onHaptic, className = '' }: DPadProp
           <ChevronLeft className="h-[55%] w-[55%] stroke-[2.6]" />
         </div>
 
-        {/* RIGHT arm */}
         <div
           className={`dpad-arm absolute right-0 top-1/2 -translate-y-1/2 flex h-[34%] w-[39%] items-center justify-end rounded-r-xl pr-1.5 sm:pr-2 ${
             right ? 'dpad-arm-active text-[#00f0ff]' : 'text-slate-300/75'
@@ -191,7 +180,6 @@ export function DPad({ activeHat, onChange, onHaptic, className = '' }: DPadProp
           <ChevronRight className="h-[55%] w-[55%] stroke-[2.6]" />
         </div>
 
-        {/* Center dished pivot cap */}
         <div className="absolute top-1/2 left-1/2 flex h-[34%] w-[34%] -translate-x-1/2 -translate-y-1/2 items-center justify-center bg-[#141c2e]">
           <div className="h-[58%] w-[58%] rounded-full bg-[#0b101d] shadow-[inset_0_2px_6px_rgba(0,0,0,0.85)] border border-white/[0.05]" />
         </div>

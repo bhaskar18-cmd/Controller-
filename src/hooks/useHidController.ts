@@ -359,7 +359,6 @@ export function useHidController(): UseHidControllerResult {
     setErrorMessage(null);
     try {
       await bridgeRef.current!.connectDevice(device.address, device.name);
-      // Native plugin emits connectionState; fallback keeps UI responsive if omitted
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : `Failed to connect to ${device.name}.`;
@@ -403,8 +402,6 @@ export function useHidController(): UseHidControllerResult {
           },
         });
 
-        // On native Android Capacitor, immediately initialize HID profile on mount.
-        // In browser Simulation Mode, start cleanly in Disconnected state until Activate is clicked.
         if (!bridge.isSimulated) {
           const res = await bridge.initHid();
           if (!cancelled && res.registered) {

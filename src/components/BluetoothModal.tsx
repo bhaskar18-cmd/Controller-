@@ -81,7 +81,6 @@ export function BluetoothModal({
       }}
     >
       <div className="flex max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-2rem)] [@media(max-height:430px)]:max-h-[calc(100dvh-1rem)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-white/[0.1] bg-[#111827] shadow-[0_24px_64px_rgba(0,0,0,0.75)]">
-        {/* Header */}
         <div className="flex shrink-0 items-center justify-between gap-4 border-b border-white/[0.08] px-4 py-2.5 sm:px-6 sm:py-3.5 [@media(max-height:430px)]:py-2">
           <div className="flex min-w-0 items-center gap-3">
             <div className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl bg-[#00f0ff]/12 text-[#00f0ff] border border-[#00f0ff]/30">
@@ -121,7 +120,6 @@ export function BluetoothModal({
           </button>
         </div>
 
-        {/* Scrollable Body (landscape two-column split) */}
         <div className="flex-1 overflow-y-auto px-4 py-2.5 sm:px-6 sm:py-4 [@media(max-height:430px)]:py-2.5">
           {errorMessage && (
             <div
@@ -134,7 +132,6 @@ export function BluetoothModal({
           )}
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5">
-            {/* Step 1: Initialize & Advertise */}
             <section className="flex flex-col gap-2.5">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="font-display text-sm font-semibold text-[#f8fafc] whitespace-nowrap">
@@ -181,7 +178,6 @@ export function BluetoothModal({
                 </span>
               </button>
 
-              {/* 3-line setup instructions */}
               <div className="rounded-xl border border-white/[0.07] bg-[#090d16] p-3">
                 <p className="mb-1.5 text-xs font-semibold text-slate-200">Quick Pairing Steps</p>
                 <ol className="space-y-1 text-[11px] sm:text-xs leading-snug text-slate-300 list-decimal list-inside">
@@ -192,7 +188,6 @@ export function BluetoothModal({
               </div>
             </section>
 
-            {/* Step 2: Paired Devices List */}
             <section className="flex flex-col gap-2.5">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="font-display text-sm font-semibold text-[#f8fafc] whitespace-nowrap">
