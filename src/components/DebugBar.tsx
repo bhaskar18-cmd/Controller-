@@ -4,11 +4,14 @@ import {
   HAT_LABELS,
   toHexByte,
   type HidControllerState,
+  type MouseReportState,
 } from '../types/hid';
 
 interface DebugBarProps {
   visible: boolean;
   state: HidControllerState;
+  pointerMode?: boolean;
+  mouseReport?: MouseReportState;
   packetCount: number;
   isSimulated: boolean;
 }
@@ -17,7 +20,14 @@ function formatSigned(val: number): string {
   return String(val).padStart(4, ' ');
 }
 
-export function DebugBar({ visible, state, packetCount, isSimulated }: DebugBarProps) {
+export function DebugBar({
+  visible,
+  state,
+  pointerMode = false,
+  mouseReport = { buttons: 0, dx: 0, dy: 0 },
+  packetCount,
+  isSimulated,
+}: DebugBarProps) {
   if (!visible) return null;
 
   const bytes = encodeHidReportBytes(state);
@@ -69,6 +79,19 @@ export function DebugBar({ visible, state, packetCount, isSimulated }: DebugBarP
         <span className="whitespace-pre text-slate-300">
           R({formatSigned(state.rx)},{formatSigned(state.ry)})
         </span>
+
+        {pointerMode && (
+          <>
+            <span className="text-slate-600" aria-hidden="true">
+              |
+            </span>
+            <span data-testid="debug-mouse-report" className="text-[#00f0ff] whitespace-nowrap">
+              MOUSE [{toHexByte(mouseReport.buttons)} {toHexByte(mouseReport.dx)}{' '}
+              {toHexByte(mouseReport.dy)}] ({mouseReport.buttons ? 'CLICK' : 'MOVE'} {mouseReport.dx},
+              {mouseReport.dy})
+            </span>
+          </>
+        )}
       </div>
 
       <div className="flex shrink-0 items-center gap-2 sm:gap-3">

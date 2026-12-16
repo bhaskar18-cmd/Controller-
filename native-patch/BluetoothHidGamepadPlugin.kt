@@ -55,62 +55,112 @@ import java.util.concurrent.Executors
 class BluetoothHidGamepadPlugin : Plugin() {
 
     companion object {
-        private const val REPORT_ID = 1
+        private const val GAMEPAD_REPORT_ID = 1
+        private const val CONSUMER_REPORT_ID = 2
+        private const val MOUSE_REPORT_ID = 3
         private const val REPORT_BYTE_LENGTH = 7
 
         /**
-         * Standard 7-byte HID Gamepad Report Descriptor (Report ID 1):
-         * - Bytes 0..1: 16 buttons bitmask (little-endian)
-         * - Byte 2: 4-bit Hat Switch (0..7, 8 = neutral) + 4-bit padding
-         * - Bytes 3..6: 4 signed byte axes lx, ly, rx(Z), ry(Rz) from -127 to 127
+         * Triple-Report HID Descriptor:
+         * - Report ID 1 (7 bytes): Gamepad (16 buttons bitmask, 4-bit Hat + 4-bit pad, lx, ly, rx, ry)
+         * - Report ID 2 (1 byte): Consumer Control (Bit 0 = AC Back/SELECT, Bit 1 = Menu/START, Bit 2 = AC Home/HOME)
+         * - Report ID 3 (3 bytes): Mouse Pointer (3 buttons + 5-bit pad, relative dx, relative dy)
          */
         private val HID_REPORT_DESCRIPTOR = byteArrayOf(
-            0x05.toByte(), 0x01.toByte(),             // Usage Page (Generic Desktop)
-            0x09.toByte(), 0x05.toByte(),             // Usage (Gamepad)
-            0xA1.toByte(), 0x01.toByte(),             // Collection (Application)
-            0x85.toByte(), REPORT_ID.toByte(),        //   Report ID (1)
-            0xA1.toByte(), 0x00.toByte(),             //   Collection (Physical)
+            // Report ID 1: Gamepad
+            0x05.toByte(), 0x01.toByte(),                // Usage Page (Generic Desktop)
+            0x09.toByte(), 0x05.toByte(),                // Usage (Gamepad)
+            0xA1.toByte(), 0x01.toByte(),                // Collection (Application)
+            0x85.toByte(), GAMEPAD_REPORT_ID.toByte(),   //   Report ID (1)
+            0xA1.toByte(), 0x00.toByte(),                //   Collection (Physical)
 
             // 16 Buttons (2 bytes)
-            0x05.toByte(), 0x09.toByte(),             //     Usage Page (Button)
-            0x19.toByte(), 0x01.toByte(),             //     Usage Minimum (Button 1)
-            0x29.toByte(), 0x10.toByte(),             //     Usage Maximum (Button 16)
-            0x15.toByte(), 0x00.toByte(),             //     Logical Minimum (0)
-            0x25.toByte(), 0x01.toByte(),             //     Logical Maximum (1)
-            0x75.toByte(), 0x01.toByte(),             //     Report Size (1)
-            0x95.toByte(), 0x10.toByte(),             //     Report Count (16)
-            0x81.toByte(), 0x02.toByte(),             //     Input (Data, Var, Abs)
+            0x05.toByte(), 0x09.toByte(),                //     Usage Page (Button)
+            0x19.toByte(), 0x01.toByte(),                //     Usage Minimum (Button 1)
+            0x29.toByte(), 0x10.toByte(),                //     Usage Maximum (Button 16)
+            0x15.toByte(), 0x00.toByte(),                //     Logical Minimum (0)
+            0x25.toByte(), 0x01.toByte(),                //     Logical Maximum (1)
+            0x75.toByte(), 0x01.toByte(),                //     Report Size (1)
+            0x95.toByte(), 0x10.toByte(),                //     Report Count (16)
+            0x81.toByte(), 0x02.toByte(),                //     Input (Data, Var, Abs)
 
             // 8-Way Hat Switch (4 bits) + 4-bit padding = 1 byte
-            0x05.toByte(), 0x01.toByte(),             //     Usage Page (Generic Desktop)
-            0x09.toByte(), 0x39.toByte(),             //     Usage (Hat switch)
-            0x15.toByte(), 0x00.toByte(),             //     Logical Minimum (0)
-            0x25.toByte(), 0x07.toByte(),             //     Logical Maximum (7)
-            0x35.toByte(), 0x00.toByte(),             //     Physical Minimum (0)
-            0x46.toByte(), 0x3B.toByte(), 0x01.toByte(), //  Physical Maximum (315)
-            0x65.toByte(), 0x14.toByte(),             //     Unit (Eng Rot: Angular Pos)
-            0x75.toByte(), 0x04.toByte(),             //     Report Size (4)
-            0x95.toByte(), 0x01.toByte(),             //     Report Count (1)
-            0x81.toByte(), 0x42.toByte(),             //     Input (Data, Var, Abs, Null State)
-            0x75.toByte(), 0x04.toByte(),             //     Report Size (4)
-            0x95.toByte(), 0x01.toByte(),             //     Report Count (1)
-            0x81.toByte(), 0x01.toByte(),             //     Input (Const, Array, Abs)
+            0x05.toByte(), 0x01.toByte(),                //     Usage Page (Generic Desktop)
+            0x09.toByte(), 0x39.toByte(),                //     Usage (Hat switch)
+            0x15.toByte(), 0x00.toByte(),                //     Logical Minimum (0)
+            0x25.toByte(), 0x07.toByte(),                //     Logical Maximum (7)
+            0x35.toByte(), 0x00.toByte(),                //     Physical Minimum (0)
+            0x46.toByte(), 0x3B.toByte(), 0x01.toByte(), //     Physical Maximum (315)
+            0x65.toByte(), 0x14.toByte(),                //     Unit (Eng Rot: Angular Pos)
+            0x75.toByte(), 0x04.toByte(),                //     Report Size (4)
+            0x95.toByte(), 0x01.toByte(),                //     Report Count (1)
+            0x81.toByte(), 0x42.toByte(),                //     Input (Data, Var, Abs, Null State)
+            0x75.toByte(), 0x04.toByte(),                //     Report Size (4)
+            0x95.toByte(), 0x01.toByte(),                //     Report Count (1)
+            0x81.toByte(), 0x01.toByte(),                //     Input (Const, Array, Abs)
 
             // Dual Analog Thumbsticks: lx, ly, rx(Z), ry(Rz) (-127..127)
-            0x05.toByte(), 0x01.toByte(),             //     Usage Page (Generic Desktop)
-            0x09.toByte(), 0x30.toByte(),             //     Usage (X)
-            0x09.toByte(), 0x31.toByte(),             //     Usage (Y)
-            0x09.toByte(), 0x32.toByte(),             //     Usage (Z)
-            0x09.toByte(), 0x35.toByte(),             //     Usage (Rz)
-            0x15.toByte(), 0x81.toByte(),             //     Logical Minimum (-127)
-            0x25.toByte(), 0x7F.toByte(),             //     Logical Maximum (127)
-            0x65.toByte(), 0x00.toByte(),             //     Unit (None)
-            0x75.toByte(), 0x08.toByte(),             //     Report Size (8)
-            0x95.toByte(), 0x04.toByte(),             //     Report Count (4)
-            0x81.toByte(), 0x02.toByte(),             //     Input (Data, Var, Abs)
+            0x05.toByte(), 0x01.toByte(),                //     Usage Page (Generic Desktop)
+            0x09.toByte(), 0x30.toByte(),                //     Usage (X)
+            0x09.toByte(), 0x31.toByte(),                //     Usage (Y)
+            0x09.toByte(), 0x32.toByte(),                //     Usage (Z)
+            0x09.toByte(), 0x35.toByte(),                //     Usage (Rz)
+            0x15.toByte(), 0x81.toByte(),                //     Logical Minimum (-127)
+            0x25.toByte(), 0x7F.toByte(),                //     Logical Maximum (127)
+            0x65.toByte(), 0x00.toByte(),                //     Unit (None)
+            0x75.toByte(), 0x08.toByte(),                //     Report Size (8)
+            0x95.toByte(), 0x04.toByte(),                //     Report Count (4)
+            0x81.toByte(), 0x02.toByte(),                //     Input (Data, Var, Abs)
 
-            0xC0.toByte(),                            //   End Collection (Physical)
-            0xC0.toByte()                             // End Collection (Application)
+            0xC0.toByte(),                               //   End Collection (Physical)
+            0xC0.toByte(),                               // End Collection (Application)
+
+            // Report ID 2: Consumer Control (SELECT=AC Back, START=Menu, HOME=AC Home)
+            0x05.toByte(), 0x0C.toByte(),                // Usage Page (Consumer)
+            0x09.toByte(), 0x01.toByte(),                // Usage (Consumer Control)
+            0xA1.toByte(), 0x01.toByte(),                // Collection (Application)
+            0x85.toByte(), CONSUMER_REPORT_ID.toByte(),  //   Report ID (2)
+            0x15.toByte(), 0x00.toByte(),                //   Logical Minimum (0)
+            0x25.toByte(), 0x01.toByte(),                //   Logical Maximum (1)
+            0x75.toByte(), 0x01.toByte(),                //   Report Size (1)
+            0x95.toByte(), 0x03.toByte(),                //   Report Count (3)
+            0x0A.toByte(), 0x24.toByte(), 0x02.toByte(), //   Usage (AC Back)
+            0x09.toByte(), 0x40.toByte(),                //   Usage (Menu)
+            0x0A.toByte(), 0x23.toByte(), 0x02.toByte(), //   Usage (AC Home)
+            0x81.toByte(), 0x02.toByte(),                //   Input (Data, Var, Abs)
+            0x75.toByte(), 0x05.toByte(),                //   Report Size (5)
+            0x95.toByte(), 0x01.toByte(),                //   Report Count (1)
+            0x81.toByte(), 0x03.toByte(),                //   Input (Const, Var, Abs)
+            0xC0.toByte(),                               // End Collection (Application)
+
+            // Report ID 3: Mouse / Cursor Pointer
+            0x05.toByte(), 0x01.toByte(),                // Usage Page (Generic Desktop)
+            0x09.toByte(), 0x02.toByte(),                // Usage (Mouse)
+            0xA1.toByte(), 0x01.toByte(),                // Collection (Application)
+            0x09.toByte(), 0x01.toByte(),                //   Usage (Pointer)
+            0xA1.toByte(), 0x00.toByte(),                //   Collection (Physical)
+            0x85.toByte(), MOUSE_REPORT_ID.toByte(),     //     Report ID (3)
+            0x05.toByte(), 0x09.toByte(),                //     Usage Page (Button)
+            0x19.toByte(), 0x01.toByte(),                //     Usage Minimum (Button 1)
+            0x29.toByte(), 0x03.toByte(),                //     Usage Maximum (Button 3)
+            0x15.toByte(), 0x00.toByte(),                //     Logical Minimum (0)
+            0x25.toByte(), 0x01.toByte(),                //     Logical Maximum (1)
+            0x95.toByte(), 0x03.toByte(),                //     Report Count (3)
+            0x75.toByte(), 0x01.toByte(),                //     Report Size (1)
+            0x81.toByte(), 0x02.toByte(),                //     Input (Data, Var, Abs)
+            0x95.toByte(), 0x01.toByte(),                //     Report Count (1)
+            0x75.toByte(), 0x05.toByte(),                //     Report Size (5)
+            0x81.toByte(), 0x03.toByte(),                //     Input (Const, Var, Abs)
+            0x05.toByte(), 0x01.toByte(),                //     Usage Page (Generic Desktop)
+            0x09.toByte(), 0x30.toByte(),                //     Usage (X)
+            0x09.toByte(), 0x31.toByte(),                //     Usage (Y)
+            0x15.toByte(), 0x81.toByte(),                //     Logical Minimum (-127)
+            0x25.toByte(), 0x7F.toByte(),                //     Logical Maximum (127)
+            0x75.toByte(), 0x08.toByte(),                //     Report Size (8)
+            0x95.toByte(), 0x02.toByte(),                //     Report Count (2)
+            0x81.toByte(), 0x06.toByte(),                //     Input (Data, Var, Rel)
+            0xC0.toByte(),                               //   End Collection (Physical)
+            0xC0.toByte()                                // End Collection (Application)
         )
     }
 
@@ -121,6 +171,7 @@ class BluetoothHidGamepadPlugin : Plugin() {
     private var hidDevice: BluetoothHidDevice? = null
     private var connectedDevice: BluetoothDevice? = null
     private var isRegistered = false
+    private var lastConsumerByte = 0
 
     private var pendingInitCall: PluginCall? = null
     private var pendingConnectCall: PluginCall? = null
@@ -146,6 +197,7 @@ class BluetoothHidGamepadPlugin : Plugin() {
             hidDevice = null
             connectedDevice = null
             isRegistered = false
+            lastConsumerByte = 0
             hidExecutor.shutdownNow()
         }
     }
@@ -297,6 +349,7 @@ class BluetoothHidGamepadPlugin : Plugin() {
             when (state) {
                 BluetoothProfile.STATE_CONNECTED -> {
                     connectedDevice = device
+                    lastConsumerByte = 0
                     emitConnectionState(true, name, address)
                     pendingConnectCall?.let { connectCall ->
                         val res = JSObject().apply {
@@ -310,6 +363,7 @@ class BluetoothHidGamepadPlugin : Plugin() {
                     if (connectedDevice == null || (address != null && address == connectedDevice?.address)) {
                         connectedDevice = null
                     }
+                    lastConsumerByte = 0
                     emitConnectionState(false, name, address)
                     pendingConnectCall?.reject("Bluetooth HID host disconnected.")
                     pendingConnectCall = null
@@ -506,15 +560,48 @@ class BluetoothHidGamepadPlugin : Plugin() {
         val rx = clampAxis(call.getInt("rx", 0) ?: 0)
         val ry = clampAxis(call.getInt("ry", 0) ?: 0)
 
-        reportBuffer[0] = (buttons and 0xFF).toByte()
-        reportBuffer[1] = ((buttons shr 8) and 0xFF).toByte()
+        // Report ID 1: Gamepad buttons A..R2 (bits 0..7), Hat Switch, and 4 analog axes
+        val gamepadButtons = buttons and 0xFF
+        reportBuffer[0] = (gamepadButtons and 0xFF).toByte()
+        reportBuffer[1] = 0.toByte()
         reportBuffer[2] = (hat and 0xFF).toByte()
         reportBuffer[3] = lx.toByte()
         reportBuffer[4] = ly.toByte()
         reportBuffer[5] = rx.toByte()
         reportBuffer[6] = ry.toByte()
 
-        hid.sendReport(device, REPORT_ID, reportBuffer)
+        hid.sendReport(device, GAMEPAD_REPORT_ID, reportBuffer)
+
+        // Report ID 2: Consumer Control for SELECT (AC Back), START (Menu), and HOME (AC Home)
+        val select = (buttons and 256) != 0
+        val start = (buttons and 512) != 0
+        val home = (buttons and 1024) != 0
+        val consumerByte = (if (select) 1 else 0) or (if (start) 2 else 0) or (if (home) 4 else 0)
+
+        if (consumerByte != lastConsumerByte) {
+            lastConsumerByte = consumerByte
+            hid.sendReport(device, CONSUMER_REPORT_ID, byteArrayOf(consumerByte.toByte()))
+        }
+
+        call.resolve()
+    }
+
+    @PluginMethod
+    @SuppressLint("MissingPermission")
+    fun sendMouse(call: PluginCall) {
+        val hid = hidDevice
+        val device = connectedDevice
+        if (hid == null || device == null || !isRegistered || !hasConnectPermission()) {
+            call.resolve()
+            return
+        }
+
+        val buttons = (call.getInt("buttons", 0) ?: 0) and 0x07
+        val dx = clampAxis(call.getInt("dx", 0) ?: 0)
+        val dy = clampAxis(call.getInt("dy", 0) ?: 0)
+
+        val report = byteArrayOf(buttons.toByte(), dx.toByte(), dy.toByte())
+        hid.sendReport(device, MOUSE_REPORT_ID, report)
         call.resolve()
     }
 

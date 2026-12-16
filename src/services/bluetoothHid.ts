@@ -3,6 +3,7 @@ import type {
   ConnectionStateEvent,
   HidControllerState,
   HidStatusEvent,
+  MouseReportState,
   PairedDevice,
   PluginListenerHandle,
 } from '../types/hid';
@@ -149,6 +150,26 @@ export class BluetoothHidBridge {
         ly: state.ly,
         rx: state.rx,
         ry: state.ry,
+      });
+      if (maybePromise && typeof (maybePromise as Promise<void>).catch === 'function') {
+        (maybePromise as Promise<void>).catch(() => {
+          // Avoid unhandled rejections on transient Bluetooth link drops
+        });
+      }
+    } catch {
+      // Native call failed synchronously; connectionState listener will reflect link drops
+    }
+  }
+
+  public sendMouse(mouse: MouseReportState): void {
+    const plugin = getNativePlugin();
+    if (!plugin || typeof plugin.sendMouse !== 'function') return;
+
+    try {
+      const maybePromise = plugin.sendMouse({
+        buttons: mouse.buttons,
+        dx: mouse.dx,
+        dy: mouse.dy,
       });
       if (maybePromise && typeof (maybePromise as Promise<void>).catch === 'function') {
         (maybePromise as Promise<void>).catch(() => {

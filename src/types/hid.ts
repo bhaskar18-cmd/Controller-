@@ -51,6 +51,12 @@ export interface HidControllerState {
   ry: number;
 }
 
+export interface MouseReportState {
+  buttons: number;
+  dx: number;
+  dy: number;
+}
+
 export const NEUTRAL_STATE: HidControllerState = {
   buttons: 0,
   hat: HAT_NEUTRAL,
@@ -91,6 +97,7 @@ export interface BluetoothHidGamepadPlugin {
   connectDevice: (options: { address: string }) => Promise<{ connected?: boolean } | void>;
   disconnectDevice?: () => Promise<void>;
   sendState: (state: HidControllerState) => Promise<void> | void;
+  sendMouse?: (mouse: MouseReportState) => Promise<void> | void;
   addListener(
     eventName: 'hidStatus',
     listenerFunc: (data: HidStatusEvent) => void

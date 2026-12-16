@@ -9,10 +9,13 @@ import {
   type ConnectionStatus,
   type ControllerMode,
   type HidControllerState,
+  type MouseReportState,
   type PairedDevice,
 } from '../types/hid';
 
 const ANALOG_THROTTLE_MS = 16; // ~60Hz max rate for analog Bluetooth packets
+const MOUSE_DEADZONE = 8;
+const NEUTRAL_MOUSE: MouseReportState = { buttons: 0, dx: 0, dy: 0 };
 const STORAGE_KEYS = {
   mode: 'aeropad:mode',
   haptics: 'aeropad:haptics',
@@ -55,6 +58,8 @@ export interface UseHidControllerResult {
   packetCount: number;
   mode: ControllerMode;
   setMode: (next: ControllerMode) => void;
+  pointerMode: boolean;
+  mouseReport: MouseReportState;
   hapticsEnabled: boolean;
   toggleHaptics: () => void;
   debugEnabled: boolean;
@@ -114,10 +119,17 @@ export function useHidController(): UseHidControllerResult {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const [state, setState] = useState<HidControllerState>(NEUTRAL_STATE);
+  const [pointerMode, setPointerMode] = useState(false);
+  const [mouseReport, setMouseReport] = useState<MouseReportState>(NEUTRAL_MOUSE);
   const [packetCount, setPacketCount] = useState(0);
 
   const hapticsRef = useRef(hapticsEnabled);
   hapticsRef.current = hapticsEnabled;
+
+  const pointerModeRef = useRef(pointerMode);
+  pointerModeRef.current = pointerMode;
+
+  const lastMouseClickRef = useRef(false);
 
   // Live unified state + throttling refs for zero-latency digital & ~60Hz analog dispatch
   const currentStateRef = useRef<HidControllerState>({ ...NEUTRAL_STATE });
@@ -155,12 +167,24 @@ export function useHidController(): UseHidControllerResult {
     (force = false) => {
       clearAnalogTimer();
       const snapshot = { ...currentStateRef.current };
-      if (!force && statesEqual(snapshot, lastSentStateRef.current)) {
+
+      if (pointerModeRef.current) {
+        // Keep UI & debug state live while pausing normal gamepad HID dispatches
+        setState(snapshot);
         return;
       }
-      lastSentStateRef.current = snapshot;
+
+      const hidSnapshot: HidControllerState = {
+        ...snapshot,
+        buttons: snapshot.buttons & ~HID_BUTTONS.SELECT,
+      };
+      if (!force && statesEqual(hidSnapshot, lastSentStateRef.current)) {
+        setState(snapshot);
+        return;
+      }
+      lastSentStateRef.current = hidSnapshot;
       lastAnalogSentAtRef.current = performance.now();
-      bridgeRef.current?.sendState(snapshot);
+      bridgeRef.current?.sendState(hidSnapshot);
       setState(snapshot);
       setPacketCount((count) => count + 1);
     },
@@ -216,6 +240,59 @@ export function useHidController(): UseHidControllerResult {
         ...currentStateRef.current,
         buttons: nextButtons,
       };
+
+      // SELECT toggles Cursor Tap (Mouse/Pointer) Mode on press
+      if (button === 'SELECT') {
+        if (isNowPressed) {
+          const nextPointerMode = !pointerModeRef.current;
+          pointerModeRef.current = nextPointerMode;
+          setPointerMode(nextPointerMode);
+
+          if (nextPointerMode) {
+            // Neutralize any active gamepad inputs on host before pausing sendState
+            if (!statesEqual(lastSentStateRef.current, NEUTRAL_STATE)) {
+              lastSentStateRef.current = { ...NEUTRAL_STATE };
+              bridgeRef.current?.sendState({ ...NEUTRAL_STATE });
+              setPacketCount((count) => count + 1);
+            }
+            lastMouseClickRef.current = false;
+            setMouseReport(NEUTRAL_MOUSE);
+            setState({ ...currentStateRef.current });
+          } else {
+            // Release any held left mouse click when leaving Cursor Tap Mode
+            if (lastMouseClickRef.current) {
+              lastMouseClickRef.current = false;
+            }
+            bridgeRef.current?.sendMouse(NEUTRAL_MOUSE);
+            setMouseReport(NEUTRAL_MOUSE);
+            flushStateNow(true);
+          }
+        } else {
+          setState({ ...currentStateRef.current });
+        }
+        return;
+      }
+
+      if (pointerModeRef.current) {
+        if (button === 'A' || button === 'R2') {
+          const mouseClick =
+            (nextButtons & HID_BUTTONS.A) !== 0 || (nextButtons & HID_BUTTONS.R2) !== 0;
+          if (mouseClick !== lastMouseClickRef.current) {
+            lastMouseClickRef.current = mouseClick;
+            const payload: MouseReportState = {
+              buttons: mouseClick ? 1 : 0,
+              dx: 0,
+              dy: 0,
+            };
+            bridgeRef.current?.sendMouse(payload);
+            setMouseReport(payload);
+            setPacketCount((count) => count + 1);
+          }
+        }
+        setState({ ...currentStateRef.current });
+        return;
+      }
+
       // Digital button changes dispatch immediately without analog throttling
       flushStateNow();
     },
@@ -274,11 +351,25 @@ export function useHidController(): UseHidControllerResult {
     hatSourcesRef.current.touch = HAT_NEUTRAL;
     hatSourcesRef.current.keyboard = HAT_NEUTRAL;
     currentStateRef.current = { ...NEUTRAL_STATE };
+    if (pointerModeRef.current && lastMouseClickRef.current) {
+      lastMouseClickRef.current = false;
+      bridgeRef.current?.sendMouse(NEUTRAL_MOUSE);
+      setMouseReport(NEUTRAL_MOUSE);
+    }
     flushStateNow();
   }, [flushStateNow]);
 
   const setMode = useCallback(
     (next: ControllerMode) => {
+      if (next === 'remote' && pointerModeRef.current) {
+        pointerModeRef.current = false;
+        setPointerMode(false);
+        if (lastMouseClickRef.current) {
+          lastMouseClickRef.current = false;
+        }
+        bridgeRef.current?.sendMouse(NEUTRAL_MOUSE);
+        setMouseReport(NEUTRAL_MOUSE);
+      }
       setModeState((prev) => {
         if (prev === next) return prev;
         writeStored(STORAGE_KEYS.mode, next);
@@ -435,6 +526,42 @@ export function useHidController(): UseHidControllerResult {
     return () => window.clearInterval(id);
   }, [discoverableSeconds]);
 
+  // 16ms (~60Hz) mouse movement loop while Cursor Tap Mode is active
+  useEffect(() => {
+    if (!pointerMode) return;
+
+    const intervalId = window.setInterval(() => {
+      const { rx, ry, lx, ly } = currentStateRef.current;
+      let activeX = 0;
+      let activeY = 0;
+
+      if (Math.hypot(rx, ry) > MOUSE_DEADZONE) {
+        activeX = rx;
+        activeY = ry;
+      } else if (Math.hypot(lx, ly) > MOUSE_DEADZONE) {
+        activeX = lx;
+        activeY = ly;
+      } else {
+        return;
+      }
+
+      const dx = Math.max(-127, Math.min(127, Math.round(activeX / 8)));
+      const dy = Math.max(-127, Math.min(127, Math.round(activeY / 8)));
+      if (dx === 0 && dy === 0) return;
+
+      const payload: MouseReportState = {
+        buttons: lastMouseClickRef.current ? 1 : 0,
+        dx,
+        dy,
+      };
+      bridgeRef.current?.sendMouse(payload);
+      setMouseReport(payload);
+      setPacketCount((count) => count + 1);
+    }, ANALOG_THROTTLE_MS);
+
+    return () => window.clearInterval(intervalId);
+  }, [pointerMode]);
+
   // Release any held inputs if app loses focus or goes into background
   useEffect(() => {
     const handleRelease = () => resetAllInputs();
@@ -462,6 +589,8 @@ export function useHidController(): UseHidControllerResult {
     packetCount,
     mode,
     setMode,
+    pointerMode,
+    mouseReport,
     hapticsEnabled,
     toggleHaptics,
     debugEnabled,

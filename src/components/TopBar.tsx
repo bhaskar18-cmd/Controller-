@@ -3,6 +3,7 @@ import {
   Gamepad2,
   Maximize2,
   Minimize2,
+  MousePointerClick,
   Terminal,
   Tv,
   Vibrate,
@@ -17,6 +18,7 @@ interface TopBarProps {
   isSimulated: boolean;
   mode: ControllerMode;
   onModeChange: (mode: ControllerMode) => void;
+  pointerMode: boolean;
   hapticsEnabled: boolean;
   onToggleHaptics: () => void;
   debugEnabled: boolean;
@@ -33,6 +35,7 @@ export function TopBar({
   isSimulated,
   mode,
   onModeChange,
+  pointerMode,
   hapticsEnabled,
   onToggleHaptics,
   debugEnabled,
@@ -84,6 +87,16 @@ export function TopBar({
           <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${statusDotClass}`} aria-hidden="true" />
           <span className="truncate whitespace-nowrap">{statusLabel}</span>
         </button>
+
+        {pointerMode && (
+          <span
+            data-testid="cursor-tap-badge"
+            className="flex shrink-0 items-center gap-1 rounded-full border border-[#00f0ff]/60 bg-[#00f0ff]/18 px-2 py-0.5 text-[10px] font-bold tracking-wider text-[#00f0ff] shadow-[0_0_12px_rgba(0,240,255,0.28)] whitespace-nowrap"
+          >
+            <MousePointerClick className="h-3 w-3 shrink-0" aria-hidden="true" />
+            <span>CURSOR TAP MODE</span>
+          </span>
+        )}
       </div>
 
       {/* Center: Mode Switcher Pill */}

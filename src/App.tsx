@@ -294,6 +294,7 @@ export function App() {
         isSimulated={controller.isSimulated}
         mode={controller.mode}
         onModeChange={controller.setMode}
+        pointerMode={controller.pointerMode}
         hapticsEnabled={controller.hapticsEnabled}
         onToggleHaptics={controller.toggleHaptics}
         debugEnabled={controller.debugEnabled}
@@ -329,6 +330,8 @@ export function App() {
       <DebugBar
         visible={controller.debugEnabled}
         state={controller.state}
+        pointerMode={controller.pointerMode}
+        mouseReport={controller.mouseReport}
         packetCount={controller.packetCount}
         isSimulated={controller.isSimulated}
       />
