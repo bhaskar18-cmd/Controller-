@@ -1,0 +1,6 @@
+{
+  "name": "AeroPad HID",
+  "description": "Responsive landscape mobile virtual Bluetooth HID Gamepad and TV/Media Remote controller built for Android Capacitor.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
